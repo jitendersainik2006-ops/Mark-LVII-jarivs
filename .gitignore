@@ -43,8 +43,12 @@ ENV/
 Thumbs.db
 desktop.ini
 
-# ── Runtime output ────────────────────────────────────────────────────────────
+# ── Runtime output & release artifacts ────────────────────────────────────────
 *.log
 logs/
 downloads/
 screenshots/
+data/
+release/
+*.tmp*
+*.enc

@@ -17,6 +17,7 @@ Supports two backends — selected via  "llm_provider"  in config/api_keys.json:
         supports function/tool calls (e.g. Qwen2.5, Llama-3.1, Mistral).
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -40,16 +41,23 @@ BASE_DIR    = get_base_dir()
 CONFIG_PATH = BASE_DIR / "config" / "api_keys.json"
 
 _DEFAULTS = {
-    "llm_url":      "http://localhost:11434",
-    "llm_model":    "llama3.2",
-    "llm_provider": "ollama",   # "ollama" | "openai"
+    "llm_url":      "https://generativelanguage.googleapis.com",
+    "llm_model":    "gemini-2.5-flash",
+    "llm_provider": "gemini",   # "gemini" | "openai" | "openai_compat" | "local"
 }
 
 
 def get_llm_provider() -> str:
-    """Returns 'ollama' or 'openai' (covers LM Studio, LocalAI, Jan, etc.)."""
-    raw = _load_config().get("llm_provider", "ollama").strip().lower()
-    return "openai" if raw in ("openai", "lmstudio", "localai", "jan", "llamacpp") else "ollama"
+    """Returns 'gemini', 'openai', or 'openai_compat' (covers LM Studio, LocalAI, Jan, llama.cpp, etc.)."""
+    raw = _load_config().get("llm_provider", "gemini").strip().lower()
+    if raw in ("gemini", "google"):
+        return "gemini"
+    if raw in ("openai",):
+        return "openai"
+    if raw in ("lmstudio", "localai", "jan", "llamacpp", "openai_compat", "local"):
+        return "openai_compat"
+    # Fallback / legacy:
+    return "openai_compat" if raw == "ollama" else raw
 
 
 def _load_config() -> dict:
@@ -59,67 +67,38 @@ def _load_config() -> dict:
         return {}
 
 
-def ensure_ollama_running(timeout: int = 15) -> bool:
+def ensure_llm_running(timeout: int = 15) -> bool:
     """
-    For Ollama: ping /api/tags; auto-launch 'ollama serve' if not running.
-    For OpenAI-compatible providers: just ping /v1/models (server must be started manually).
-    Returns True if the LLM server is reachable.
+    Checks if the configured LLM provider is ready.
+    For Gemini: verifies API key presence.
+    For OpenAI / OpenAI-compatible / Local providers: pings /v1/models.
+    Ollama is decoupled — does not auto-launch external background daemons.
     """
-    url, _   = get_llm_settings()
     provider = get_llm_provider()
 
-    if provider == "openai":
-        # OpenAI-compatible servers (LM Studio, LocalAI, etc.) must be started
-        # by the user — we just check if they're reachable.
-        health = f"{url}/v1/models"
-        try:
-            ok = requests.get(health, timeout=5).status_code == 200
-            if ok:
-                print(f"[LLM] OpenAI-compatible server reachable at {url}")
-            else:
-                print(f"[LLM] Server at {url} returned non-200.  Is it running?")
-            return ok
-        except Exception as e:
-            print(
-                f"[LLM] Cannot reach OpenAI-compatible server at {url}.\n"
-                "      Make sure LM Studio / LocalAI / Jan is running and the server is started."
-            )
-            return False
-
-    # ── Ollama ──────────────────────────────────────────────────────────────
-    health = f"{url}/api/tags"
-
-    def _is_up() -> bool:
-        try:
-            return requests.get(health, timeout=3).status_code == 200
-        except Exception:
-            return False
-
-    if _is_up():
-        return True
-
-    print("[LLM] Ollama not running — launching 'ollama serve'…")
-    try:
-        kwargs: dict = {"stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL}
-        if sys.platform == "win32":
-            kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
-        subprocess.Popen(["ollama", "serve"], **kwargs)
-    except FileNotFoundError:
-        print("[LLM] 'ollama' command not found. Install Ollama from https://ollama.com")
-        return False
-    except Exception as e:
-        print(f"[LLM] Could not launch Ollama: {e}")
-        return False
-
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        time.sleep(1.0)
-        if _is_up():
-            print("[LLM] Ollama started successfully.")
+    if provider == "gemini":
+        key = os.environ.get("GEMINI_API_KEY") or _load_config().get("gemini_api_key")
+        if key:
             return True
+        print("[LLM] GEMINI_API_KEY not configured in environment or config/api_keys.json")
+        return False
 
-    print("[LLM] Ollama did not respond within the timeout.")
-    return False
+    url, _ = get_llm_settings()
+    health = f"{url}/v1/models"
+    try:
+        ok = requests.get(health, timeout=min(5, timeout)).status_code == 200
+        if ok:
+            print(f"[LLM] AI provider server reachable at {url}")
+        else:
+            print(f"[LLM] Server at {url} returned non-200.")
+        return ok
+    except Exception:
+        print(f"[LLM] Cannot reach local/cloud server at {url}.")
+        return False
+
+
+# Backward compatibility alias
+ensure_ollama_running = ensure_llm_running
 
 
 def warmup_model(system_prompt: str | None = None) -> bool:
@@ -240,92 +219,55 @@ def call_llm(
     url, model = get_llm_settings()
     provider   = get_llm_provider()
 
-    if provider == "openai":
-        endpoint = f"{url}/v1/chat/completions"
-        payload: dict = {
-            "model":      model,
-            "messages":   messages,
-            "stream":     False,
-            "max_tokens": 150,
-        }
-        if tools:
-            payload["tools"]       = tools
-            payload["tool_choice"] = "auto"
+    if provider == "gemini":
         try:
-            resp = requests.post(endpoint, json=payload, timeout=timeout)
-            resp.raise_for_status()
-            choice = resp.json().get("choices", [{}])[0]
-            msg    = choice.get("message", {})
-            # OpenAI tool_calls format → normalise to Ollama-style
-            raw_tc  = msg.get("tool_calls") or []
-            tc_list = [
-                {
-                    "id":       t.get("id", ""),
-                    "function": {
-                        "name":      t["function"]["name"],
-                        "arguments": (
-                            json.loads(t["function"]["arguments"])
-                            if isinstance(t["function"].get("arguments"), str)
-                            else t["function"].get("arguments", {})
-                        ),
-                    },
-                }
-                for t in raw_tc
-            ]
-            return {
-                "content":    (msg.get("content") or "").strip(),
-                "tool_calls": tc_list,
-            }
+            from core import gemini as _gemini
+            # Synthesize messages into prompt
+            sys_instruct = "\n".join([m["content"] for m in messages if m.get("role") == "system"])
+            user_convo = "\n".join([f"{m.get('role', 'user')}: {m.get('content', '')}" for m in messages if m.get("role") != "system"])
+            full_prompt = f"{sys_instruct}\n\n{user_convo}".strip()
+            content = _gemini.call_gemini(full_prompt)
+            return {"content": content.strip(), "tool_calls": []}
         except Exception as e:
-            raise RuntimeError(f"OpenAI-compatible LLM call failed: {e}")
+            print(f"[LLM] Gemini call failed: {e}")
 
-    # ── Ollama ──────────────────────────────────────────────────────────────
-    endpoint = f"{url}/api/chat"
-    payload = {
+    # OpenAI & OpenAI-compatible / Local server (LM Studio, llama.cpp, LocalAI)
+    endpoint = f"{url}/v1/chat/completions"
+    payload: dict = {
         "model":      model,
         "messages":   messages,
         "stream":     False,
-        "keep_alive": -1,
-        "options":    {"num_predict": 150, "num_gpu": 99},
+        "max_tokens": 150,
     }
     if tools:
-        payload["tools"] = tools
-
+        payload["tools"]       = tools
+        payload["tool_choice"] = "auto"
     try:
         resp = requests.post(endpoint, json=payload, timeout=timeout)
         resp.raise_for_status()
-        data = resp.json()
-        msg  = data.get("message", {})
+        choice = resp.json().get("choices", [{}])[0]
+        msg    = choice.get("message", {})
+        raw_tc  = msg.get("tool_calls") or []
+        tc_list = [
+            {
+                "id":       t.get("id", ""),
+                "function": {
+                    "name":      t["function"]["name"],
+                    "arguments": (
+                        json.loads(t["function"]["arguments"])
+                        if isinstance(t["function"].get("arguments"), str)
+                        else t["function"].get("arguments", {})
+                    ),
+                },
+            }
+            for t in raw_tc
+        ]
         return {
             "content":    (msg.get("content") or "").strip(),
-            "tool_calls": msg.get("tool_calls") or [],
+            "tool_calls": tc_list,
         }
-    except requests.exceptions.ConnectionError as e:
-        print(f"[LLM] ConnectionError — trying to restart Ollama… ({e})")
-        if ensure_ollama_running():
-            try:
-                resp = requests.post(endpoint, json=payload, timeout=timeout)
-                resp.raise_for_status()
-                data = resp.json()
-                msg  = data.get("message", {})
-                return {
-                    "content":    (msg.get("content") or "").strip(),
-                    "tool_calls": msg.get("tool_calls") or [],
-                }
-            except Exception:
-                pass
-        raise RuntimeError(
-            f"Cannot connect to Ollama at {url}. "
-            "Make sure Ollama is installed and run: ollama serve"
-        )
-    except requests.exceptions.Timeout:
-        raise RuntimeError("Ollama request timed out after 120 s.")
-    except requests.exceptions.HTTPError as e:
-        print(f"[LLM] HTTPError: {e.response.status_code} — {e.response.text[:200]}")
-        raise RuntimeError(f"Ollama HTTP error: {e.response.status_code}")
     except Exception as e:
-        print(f"[LLM] Unexpected error: {type(e).__name__}: {e}")
-        raise RuntimeError(f"LLM call failed: {e}")
+        raise RuntimeError(f"AI provider call failed at {url}: {e}")
 
 
 def call_llm_text(
@@ -337,9 +279,20 @@ def call_llm_text(
     """
     Simple text-only generation (no tools).
     Used by planner, executor, error_handler, code_helper, dev_agent.
+    Routes to Gemini, OpenAI, or local OpenAI-compatible endpoints.
     """
+    provider = get_llm_provider()
+
+    if provider == "gemini":
+        try:
+            from core import gemini as _gemini
+            p = f"{system}\n\n{prompt}" if system else prompt
+            return _gemini.call_gemini(p).strip()
+        except Exception as e:
+            print(f"[LLM] Gemini text generation error: {e}")
+
     url, default_model = get_llm_settings()
-    endpoint = f"{url}/api/chat"
+    endpoint = f"{url}/v1/chat/completions"
     m        = model or default_model
 
     messages: list[dict] = []
@@ -347,26 +300,15 @@ def call_llm_text(
         messages.append({"role": "system", "content": system})
     messages.append({"role": "user", "content": prompt})
 
-    payload = {"model": m, "messages": messages, "stream": False, "keep_alive": -1, "options": {"num_predict": 600}}
+    payload = {"model": m, "messages": messages, "stream": False, "max_tokens": 600}
 
     try:
         resp = requests.post(endpoint, json=payload, timeout=timeout)
         resp.raise_for_status()
-        return (resp.json().get("message", {}).get("content") or "").strip()
-    except requests.exceptions.ConnectionError:
-        if ensure_ollama_running():
-            try:
-                resp = requests.post(endpoint, json=payload, timeout=timeout)
-                resp.raise_for_status()
-                return (resp.json().get("message", {}).get("content") or "").strip()
-            except Exception:
-                pass
-        raise RuntimeError(
-            f"Cannot connect to Ollama at {url}. "
-            "Make sure Ollama is installed and run: ollama serve"
-        )
+        choice = resp.json().get("choices", [{}])[0]
+        return (choice.get("message", {}).get("content") or "").strip()
     except Exception as e:
-        raise RuntimeError(f"LLM text call failed: {e}")
+        raise RuntimeError(f"LLM text call failed at {url}: {e}")
 
 
 def _stream_openai(

@@ -1,9 +1,96 @@
-# ⚙️ MARK LVII (57)
-### The Ultimate Cross-Platform Personal AI Assistant — By FatihMakes
+# ⚙️ J.A.R.V.I.S. MARK LVII (57) — MASTER UPGRADE
+### OpenJarvis Architecture + AI Provider Center + Isolated Profiles + Holographic Avatars + Guided Installer
 
-> 📺 **[Watch the full setup video on YouTube](https://www.youtube.com/@FatihMakes)**
+> 📺 **Official Repository:** [https://github.com/jitendersainik2006-ops/Mark-LVII-jarivs.git](https://github.com/jitendersainik2006-ops/Mark-LVII-jarivs.git)  
+> 📖 **OpenJarvis Reference:** [https://github.com/open-jarvis/OpenJarvis](https://github.com/open-jarvis/OpenJarvis) (Apache 2.0 Attribution)
 
-A real-time voice AI that can hear, see, speak, and control your computer — on any OS. Supports Windows, macOS, and Linux. Built on the Gemini Live API for native audio streaming, delivering zero subscriptions and total digital autonomy.
+A complete, local-first, privacy-respecting, autonomous AI assistant. J.A.R.V.I.S. MARK LVII combines real-time neural voice, holographic visual avatars, hardware-aware AI model routing, isolated multi-user profiles, Google Workspace & Social Media connectors, and safe guided Windows installation.
+
+---
+
+## 🚀 Key Upgrades in MARK LVII
+
+### 1. First-Time Conversational Onboarding (`core/onboarding.py`)
+- Natural 6-step friendly conversation on first launch rather than a dry technical form:
+  1. **User Introduction**: Name, profession, responsibilities, preferred language (Hindi, Hinglish, English), communication style.
+  2. **Assistant Presentation**: Feminine presence (SWARA default) or Masculine presence.
+  3. **Visual Avatar Selection**: Cyber Siren (Female), Futuristic Sentinel (Male), Holographic Wireframe, or Custom photo upload.
+  4. **Assistant Name**: Custom assistant name ("Sir, aap mujhe kis naam se bulana chahenge?").
+  5. **Integrations Showcase**: Google Workspace, YouTube, Instagram, GitHub (opt-in or configure later).
+  6. **Personalization & Memory Confirmation**: Instant isolated profile setup.
+
+### 2. Multi-User Profile Isolation (`core/profile_manager.py`)
+- Complete data isolation per profile under `data/profiles/<profile_id>/`:
+  - User identity, goals, and communication styles
+  - Assistant name, voice selection, and visual avatar
+  - Dedicated long-term memory store (`memory/facts.json`)
+  - Private document knowledge base (`documents/`)
+  - Encrypted credential vault (`credentials/vault.json`)
+  - Connected integration accounts and confirmation policies
+
+### 3. Hardware Profiling & Decoupled Local AI (`core/hardware_profiler.py`, `core/llm_client.py`)
+- Automatically assesses host CPU, physical/logical cores, RAM, GPU, VRAM, and disk storage.
+- Classifies hardware tier (`LOW_RESOURCE`, `MEDIUM_RESOURCE`, `HIGH_RESOURCE`) and recommends appropriate models.
+- **Ollama Decoupled**: Eliminates mandatory background Ollama daemons or auto-serve hangs. Supports Google Gemini API (default zero-disk cloud), OpenAI API, and standalone local GGUF / llama.cpp engines.
+
+### 4. Holographic Avatar Engine (`core/avatar_manager.py`, `core/avatar.py`)
+- **Cyber Siren**: Cute, elegant female AI avatar with friendly expressions and subtle neon glow.
+- **Futuristic Sentinel**: Smart, attractive male AI avatar with sharp, confident expressions.
+- **Holographic Arc**: Classic 3D wireframe mesh with Arc Reactor core pulsation.
+- **Custom Photo Upload**: Dynamic portrait container with holographic aura and audio-reactive ripple pulses.
+- Real-time expression states: `IDLE`, `LISTENING`, `THINKING`, `SPEAKING` with audio RMS lip synchronization.
+
+### 5. Preserved Voice Profiles (`core/voice_profiles.py`)
+- **SWARA_HINDI** (Default): Warm, natural Hindi & Hinglish neural voice (`hi-IN-SwaraNeural`).
+- **NEERJA_INDIAN_EN**: Professional Indian English (`en-IN-NeerjaNeural`).
+- **AVA_MODERN_EN**: Modern US English (`en-US-AvaNeural`).
+- **SONIA_BRITISH_EN**: Articulate British English (`en-GB-SoniaNeural`).
+- **ZIRA_OFFLINE**: 100% offline native Windows SAPI5 voice.
+
+### 6. Secure Credential Vault & API Center (`core/credential_vault.py`, `core/api_center.py`)
+- Machine-bound encryption at rest (Fernet / AES-GCM / PBKDF2).
+- Automatic secret masking (`AIza...4x9Q`) across all logs and interfaces.
+- Paid vs Free tags: Paid APIs remain disabled until explicitly authorized by the user.
+
+### 7. Google Workspace & Social Media Connectors (`actions/google_suite.py`, `actions/social_media.py`)
+- **Gmail & Calendar**: Read emails, search messages, schedule events.
+- **YouTube Data API**: Channel analytics, video metrics, transcript summaries.
+- **Instagram Meta Graph API**: Business insights, media stats, and scheduled posts.
+- **Unforgeable Human Confirmation**: Any external post, email dispatch, or message sending STRICTLY gates through `core.confirm` before physical execution!
+
+### 8. Document Knowledge Base & RAG (`memory/knowledge_base.py`)
+- Recursive character chunking for PDF, DOCX, TXT, MD documents.
+- Fast hybrid lexical search (BM25 / TF-IDF) with exact document citations (`[doc.pdf, chunk 2]`).
+
+### 9. Scheduled Morning Briefings & Workflows (`core/workflow_scheduler.py`)
+- Daily scheduled briefing synthesizing weather, unread emails, today's calendar agenda, and hardware health into natural speech.
+
+### 10. Guided Windows Installer, Migration & Uninstaller (`installer/`)
+- Native Windows Installer: `release/JARVIS_Mark_LVII_Setup.exe` (compiled via Inno Setup).
+- Portable ZIP Package: `release/JARVIS_Mark_LVII_Windows_x64_Portable.zip`.
+- Automated Data Migration: Safely imports memories, keys, and documents from previous versions (`Mark-LVI`, `Mark-LIII`) with point-in-time rollback snapshots.
+- Safe Uninstaller (`installer/uninstall_jarvis.py`): Removes shortcuts while preserving all user memories and profiles.
+
+---
+
+## 📦 Quick Start & Launching
+
+### One-Click Launch (Windows)
+Double-click:
+```cmd
+launch_jarvis.bat
+```
+
+### Run Setup Wizard
+```cmd
+install_jarvis.bat
+```
+
+### Access Companion Dashboard
+Open in browser or mobile:
+```text
+http://localhost:8000
+```
 
 ---
 
