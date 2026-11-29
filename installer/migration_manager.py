@@ -160,7 +160,15 @@ class MigrationManager:
                 try:
                     hist_data = json.loads(legacy_history.read_text(encoding="utf-8"))
                     history_jsonl = target_profile_dir / "memory" / "conversation_history.jsonl"
-                    existing_text = history_jsonl.read_text(encoding="utf-8") if history_jsonl.exists() else ""
+                    existing_turns = set()
+                    if history_jsonl.exists():
+                        for line in history_jsonl.read_text(encoding="utf-8").splitlines():
+                            if line.strip():
+                                try:
+                                    t = json.loads(line)
+                                    existing_turns.add((t.get("role"), t.get("text")))
+                                except Exception:
+                                    pass
                     lines_to_add = []
                     for h in hist_data:
                         heard = h.get("heard", "").strip()
@@ -168,7 +176,7 @@ class MigrationManager:
                         date_str = h.get("date", time.strftime("%Y-%m-%d"))
                         time_str = h.get("time", time.strftime("%H:%M"))
                         iso_ts = f"{date_str} {time_str}:00"
-                        if heard and heard not in existing_text:
+                        if heard and ("user", heard) not in existing_turns:
                             lines_to_add.append(json.dumps({
                                 "session_id": "legacy_session",
                                 "timestamp": iso_ts,
@@ -176,7 +184,8 @@ class MigrationManager:
                                 "text": heard,
                                 "metadata": {"migrated_from": src.name}
                             }))
-                        if resp and resp not in existing_text:
+                            existing_turns.add(("user", heard))
+                        if resp and ("assistant", resp) not in existing_turns:
                             lines_to_add.append(json.dumps({
                                 "session_id": "legacy_session",
                                 "timestamp": iso_ts,
@@ -184,6 +193,7 @@ class MigrationManager:
                                 "text": resp,
                                 "metadata": {"migrated_from": src.name}
                             }))
+                            existing_turns.add(("assistant", resp))
                     if lines_to_add:
                         with history_jsonl.open("a", encoding="utf-8") as hf:
                             for l in lines_to_add:
