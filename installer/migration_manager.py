@@ -198,6 +198,28 @@ class MigrationManager:
                 try:
                     s_data = json.loads(legacy_settings.read_text(encoding="utf-8"))
                     migrated.append(f"User preferences (voice: {s_data.get('voice', 'default')}, call_name: {s_data.get('call_name', 'Sir')}) from {src.name}")
+
+                    # Update target profile.json with legacy identity and settings
+                    prof_file = target_profile_dir / "profile.json"
+                    if prof_file.exists():
+                        try:
+                            prof_data = json.loads(prof_file.read_text(encoding="utf-8"))
+                            lt_file = target_profile_dir / "memory" / "long_term.json"
+                            if lt_file.exists():
+                                lt_json = json.loads(lt_file.read_text(encoding="utf-8"))
+                                name_val = lt_json.get("identity", {}).get("name", {}).get("value")
+                                if name_val:
+                                    prof_data["display_name"] = name_val
+                            if s_data.get("call_name"):
+                                prof_data["call_name"] = s_data["call_name"]
+                            if s_data.get("home_city"):
+                                prof_data["home_city"] = s_data["home_city"]
+                            if s_data.get("onboarded"):
+                                prof_data["onboarding_completed"] = True
+                            prof_file.write_text(json.dumps(prof_data, indent=2), encoding="utf-8")
+                            migrated.append(f"Synchronized user identity ({prof_data.get('display_name', 'Sir')}) to profile.json")
+                        except Exception as pe:
+                            print(f"[MigrationManager] Profile update notice: {pe}")
                 except Exception as e:
                     print(f"[MigrationManager] Settings migration notice: {e}")
 

@@ -150,6 +150,50 @@ class TestEndToEndUserExperience(unittest.TestCase):
         active_v = get_user_voice(self.user_a)
         self.assertEqual(active_v.id, "MADHUR_INDIAN_HI_EN")
 
+        # Verify Dual Online + Offline Voice Architecture
+        from core.voice_manager import get_voice_manager, VoiceMode, ProcessingLocation
+        vm = get_voice_manager()
+
+        # Offline Mode verification
+        vm.set_mode(VoiceMode.OFFLINE, self.user_a)
+        pipe_offline = vm.resolve_voice_pipeline(self.user_a)
+        self.assertEqual(pipe_offline.mode, VoiceMode.OFFLINE)
+        self.assertEqual(pipe_offline.processing_location, ProcessingLocation.LOCAL)
+        self.assertFalse(pipe_offline.is_online)
+
+        # Online Mode verification with consent gate
+        vm.set_mode(VoiceMode.ONLINE, self.user_a)
+        vm.set_microphone_consent(False, self.user_a)
+        pipe_online_no_consent = vm.resolve_voice_pipeline(self.user_a, force_internet=True)
+        self.assertEqual(pipe_online_no_consent.processing_location, ProcessingLocation.LOCAL)
+        self.assertIn("Local Privacy Safe", pipe_online_no_consent.active_stt)
+
+        # Online Mode with consent granted
+        vm.set_microphone_consent(True, self.user_a)
+        pipe_online_consent = vm.resolve_voice_pipeline(self.user_a, force_internet=True)
+        self.assertEqual(pipe_online_consent.processing_location, ProcessingLocation.REMOTE)
+        self.assertIn("Cloud Transcription", pipe_online_consent.active_stt)
+
+        # Online Mode fallback when offline
+        pipe_online_fallback = vm.resolve_voice_pipeline(self.user_a, force_internet=False)
+        self.assertTrue(pipe_online_fallback.fallback_active)
+        self.assertIn("SAPI", pipe_online_fallback.active_tts)
+
+        # Auto Mode verification
+        vm.set_mode(VoiceMode.AUTO, self.user_a)
+        pipe_auto = vm.resolve_voice_pipeline(self.user_a)
+        self.assertEqual(pipe_auto.mode, VoiceMode.AUTO)
+
+        # Model download gate verification (no auto multi-GB downloads)
+        gate_res = vm.download_model_with_confirmation("whisper-tiny", confirmed=False)
+        self.assertTrue(gate_res.get("needs_confirmation"))
+
+        # Real Hardware Voice probe (Windows SAPI5 + SRE)
+        hw_probe = vm.verify_real_hardware_voice()
+        self.assertTrue(hw_probe.get("real_hardware_verified", False))
+        self.assertEqual(hw_probe.get("STATUS"), "PASS")
+
+
     def test_05_application_discovery_and_gates(self):
         """Verify Windows application enumeration and consequential action confirmation gates."""
         center = get_app_center()

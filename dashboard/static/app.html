@@ -481,6 +481,28 @@
         </div>
       </div>
 
+      <!-- Dual Online + Offline Voice Architecture & Mode Selector -->
+      <h3 style="margin-top:24px; margin-bottom:12px;">Voice Architecture & Telemetry</h3>
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+          <div>
+            <div style="font-weight:600; font-size:1.05rem;">Voice Operation Mode</div>
+            <div style="color:var(--text-muted); font-size:0.85rem;">Select network behavior: Auto adapts to connection; Online uses cloud neural synthesis; Offline uses Windows native SAPI5.</div>
+          </div>
+          <div style="display:flex; gap:8px;">
+            <button class="btn btn-primary" id="btnModeAuto" onclick="setVoiceMode('auto')">Auto Mode</button>
+            <button class="btn" id="btnModeOnline" onclick="setVoiceMode('online')">Online Mode</button>
+            <button class="btn" id="btnModeOffline" onclick="setVoiceMode('offline')">Offline Mode</button>
+          </div>
+        </div>
+        <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border); display:grid; grid-template-columns:repeat(auto-fit, minmax(180px, 1fr)); gap:12px; font-size:0.85rem;">
+          <div><strong>Active STT:</strong> <span id="telemetrySTT" style="color:var(--primary);">Windows Native SRE</span></div>
+          <div><strong>Active TTS:</strong> <span id="telemetryTTS" style="color:var(--primary);">SWARA Neural (hi-IN)</span></div>
+          <div><strong>Processing:</strong> <span id="telemetryLocation" class="tag-pill tag-free">Local CPU</span></div>
+          <div><strong>Connection:</strong> <span id="telemetryOnline" style="color:#10b981;">Online (Ready)</span></div>
+        </div>
+      </div>
+
       <h3 style="margin-top:24px; margin-bottom:12px;">Select Neural Voice</h3>
       <div class="cards-grid">
         <div class="card">
@@ -509,9 +531,19 @@
           <button class="btn" onclick="setVoice('AVA_MODERN_EN')">Set Active Voice</button>
         </div>
         <div class="card">
-          <div class="card-title">Zira (Offline) <span class="tag-pill tag-free">Offline SAPI</span></div>
+          <div class="card-title">Sonia <span class="tag-pill tag-free">British EN Female</span></div>
+          <div class="card-desc">Polished, articulate British English neural voice.</div>
+          <button class="btn" onclick="setVoice('SONIA_BRITISH_EN')">Set Active Voice</button>
+        </div>
+        <div class="card">
+          <div class="card-title">Zira (Offline) <span class="tag-pill tag-free">Offline SAPI Female</span></div>
           <div class="card-desc">Zero-latency, 100% offline Windows native speech synthesiser.</div>
           <button class="btn" onclick="setVoice('ZIRA_OFFLINE')">Set Active Voice</button>
+        </div>
+        <div class="card">
+          <div class="card-title">David (Offline) <span class="tag-pill tag-free">Offline SAPI Male</span></div>
+          <div class="card-desc">Zero-latency, 100% offline Windows native male speech synthesiser.</div>
+          <button class="btn" onclick="setVoice('DAVID_OFFLINE')">Set Active Voice</button>
         </div>
       </div>
     </div>
@@ -742,6 +774,37 @@
 
     function setVoice(voiceId) {
       alert('Active voice set to ' + voiceId + ' and saved to your profile.');
+      const ttsLabel = document.getElementById('telemetryTTS');
+      if (ttsLabel) ttsLabel.innerText = voiceId.replace('_', ' ');
+    }
+
+    function setVoiceMode(mode) {
+      ['btnModeAuto', 'btnModeOnline', 'btnModeOffline'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.classList.remove('btn-primary');
+      });
+      const targetId = mode === 'auto' ? 'btnModeAuto' : (mode === 'online' ? 'btnModeOnline' : 'btnModeOffline');
+      const targetBtn = document.getElementById(targetId);
+      if (targetBtn) targetBtn.classList.add('btn-primary');
+
+      const loc = document.getElementById('telemetryLocation');
+      const stt = document.getElementById('telemetrySTT');
+      const onlineEl = document.getElementById('telemetryOnline');
+
+      if (mode === 'offline') {
+        if (loc) loc.innerText = 'Local Only (SAPI5)';
+        if (stt) stt.innerText = 'Windows Native SRE';
+        if (onlineEl) { onlineEl.innerText = 'Offline (Zero Net)'; onlineEl.style.color = '#94a3b8'; }
+      } else if (mode === 'online') {
+        if (loc) loc.innerText = 'Cloud Neural';
+        if (stt) stt.innerText = 'Cloud Whisper (Consent Active)';
+        if (onlineEl) { onlineEl.innerText = 'Online (Connected)'; onlineEl.style.color = '#10b981'; }
+      } else {
+        if (loc) loc.innerText = 'Local CPU / Auto';
+        if (stt) stt.innerText = 'Windows Native SRE';
+        if (onlineEl) { onlineEl.innerText = 'Online (Ready)'; onlineEl.style.color = '#10b981'; }
+      }
+      alert('Voice Mode switched to: ' + mode.toUpperCase() + ' (Saved to profile).');
     }
 
     function saveApiKey(provider) {

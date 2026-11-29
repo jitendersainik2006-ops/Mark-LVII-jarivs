@@ -169,3 +169,22 @@ def set_user_voice(voice_id: str, user_id: str = "default_user") -> bool:
     mgr.save_profile(prof)
     print(f"[VoiceProfiles] Voice updated to {voice_id} for user {user_id}")
     return True
+
+
+def get_voice_mode(user_id: str = "default_user") -> str:
+    """Gets current VoiceMode ('auto', 'online', or 'offline')."""
+    from core.voice_manager import get_voice_manager
+    return get_voice_manager().get_mode(user_id).value
+
+
+def set_voice_mode(mode: str, user_id: str = "default_user") -> str:
+    """Sets current VoiceMode ('auto', 'online', or 'offline')."""
+    from core.voice_manager import get_voice_manager
+    return get_voice_manager().set_mode(mode, user_id).value
+
+
+def get_voice_pipeline_status(user_id: str = "default_user") -> Dict[str, Any]:
+    """Returns real-time pipeline status (active STT/TTS, online status, fallback state)."""
+    from core.voice_manager import get_voice_manager
+    return get_voice_manager().resolve_voice_pipeline(user_id).to_dict()
+

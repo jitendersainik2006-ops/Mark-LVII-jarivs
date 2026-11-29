@@ -91,3 +91,53 @@ class VoskSTT:
             return result.get("text", ""), True
         partial = json.loads(self._rec.PartialResult())
         return partial.get("partial", ""), False
+
+
+class WindowsNativeSTT:
+    """Offline speech recognition using native Windows System.Speech.Recognition (SRE).
+    Zero pip packages or external downloads required on Windows 10/11."""
+
+    def __init__(self, language: str = "en-US"):
+        self.language = language
+
+    def transcribe_wav(self, wav_path: str, timeout_sec: float = 5.0) -> str:
+        """Transcribes an existing WAV file using Windows SpeechRecognitionEngine."""
+        import os
+        import subprocess
+        import tempfile
+
+        clean_path = str(wav_path).replace("'", "''")
+        script = f"""
+Add-Type -AssemblyName System.Speech
+try {{
+    $rec = New-Object System.Speech.Recognition.SpeechRecognitionEngine
+    $rec.SetInputToWaveFile('{clean_path}')
+    $dictation = New-Object System.Speech.Recognition.DictationGrammar
+    $rec.LoadGrammar($dictation)
+    $res = $rec.Recognize([TimeSpan]::FromSeconds({timeout_sec}))
+    if ($res -ne $null) {{
+        Write-Output $res.Text
+    }}
+    $rec.Dispose()
+}} catch {{
+    Write-Error $_.Exception.Message
+}}
+"""
+        tf = tempfile.NamedTemporaryFile(suffix=".ps1", delete=False, mode="w", encoding="utf-8")
+        tf.write(script)
+        tf.close()
+        try:
+            r = subprocess.run(
+                ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", tf.name],
+                capture_output=True,
+                text=True,
+                timeout=timeout_sec + 5.0,
+            )
+            return r.stdout.strip()
+        finally:
+            if os.path.exists(tf.name):
+                try:
+                    os.remove(tf.name)
+                except Exception:
+                    pass
+
