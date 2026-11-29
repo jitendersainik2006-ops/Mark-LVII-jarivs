@@ -730,7 +730,7 @@ PROVIDER = {
     "needs": (
         Field("base_url", "Address", kind="choice",
               choices=tuple(PRESETS.values()),
-              default=PRESETS["Ollama"],
+              default=PRESETS["llama.cpp server"],
               hint="A preset, or any address serving /v1/chat/completions"),
         # A choice rather than free text, even though the list starts empty:
         # LIST fills it from the endpoint itself, and the panel keeps a choice

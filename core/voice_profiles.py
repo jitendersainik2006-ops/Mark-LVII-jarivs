@@ -96,11 +96,53 @@ VOICE_PROFILES: Dict[str, VoiceProfile] = {
         is_offline=True,
         description="Zero-latency, 100% offline Windows native speech synthesiser.",
     ),
+    "MADHUR_INDIAN_HI_EN": VoiceProfile(
+        id="MADHUR_INDIAN_HI_EN",
+        name="Madhur",
+        language="Hindi / Hinglish / English",
+        accent="Indian",
+        gender="Male",
+        engine="edge_tts",
+        voice_key="hi-IN-MadhurNeural",
+        is_default=False,
+        is_offline=False,
+        description="Smart, polished, and friendly Indian male neural voice.",
+    ),
+    "GUY_MODERN_EN": VoiceProfile(
+        id="GUY_MODERN_EN",
+        name="Guy",
+        language="English",
+        accent="US Modern",
+        gender="Male",
+        engine="edge_tts",
+        voice_key="en-US-GuyNeural",
+        is_default=False,
+        is_offline=False,
+        description="Approachable, confident, and professional US English male neural voice.",
+    ),
+    "DAVID_OFFLINE": VoiceProfile(
+        id="DAVID_OFFLINE",
+        name="David (Offline)",
+        language="English",
+        accent="US English",
+        gender="Male",
+        engine="system_sapi",
+        voice_key="Microsoft David Desktop",
+        is_default=False,
+        is_offline=True,
+        description="Zero-latency, 100% offline Windows native male speech synthesiser.",
+    ),
 }
 
 
-def list_voice_profiles() -> List[VoiceProfile]:
-    """Returns all available voice profiles."""
+def list_voice_profiles(presentation: Optional[str] = None) -> List[VoiceProfile]:
+    """Returns all available voice profiles, optionally filtered by presentation/gender."""
+    if presentation:
+        pres_norm = presentation.lower()
+        if "fem" in pres_norm:
+            return [v for v in VOICE_PROFILES.values() if v.gender == "Female"]
+        elif "masc" in pres_norm or "male" in pres_norm:
+            return [v for v in VOICE_PROFILES.values() if v.gender == "Male"]
     return list(VOICE_PROFILES.values())
 
 

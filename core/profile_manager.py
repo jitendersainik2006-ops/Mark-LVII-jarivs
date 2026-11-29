@@ -49,6 +49,11 @@ class UserProfile:
     avatar_animation_mode: str = "subtle"  # full, subtle, static
     ai_provider: str = "gemini"  # gemini, openai, openai_compat, local
     onboarding_completed: bool = False
+    onboarding_step: int = 1  # 1 to 12 progress tracking
+    connected_apps: List[str] = field(default_factory=list)
+    personality_warmth: str = "warm_friendly"  # warm_friendly, witty_sharp, calm_stoic
+    memory_enabled: bool = True
+    memory_paused: bool = False
     created_at: str = field(default_factory=lambda: time.strftime("%Y-%m-%d %H:%M:%S"))
     updated_at: str = field(default_factory=lambda: time.strftime("%Y-%m-%d %H:%M:%S"))
 
@@ -183,6 +188,23 @@ class ProfileManager:
                 print(f"[ProfileManager] Error deleting profile {profile_id}: {e}")
                 return False
         return False
+
+    def reset_onboarding(self, profile_id: Optional[str] = None) -> UserProfile:
+        """Resets onboarding state to allow re-running the setup interview from Settings."""
+        prof = self.load_profile(profile_id)
+        prof.onboarding_completed = False
+        prof.onboarding_step = 1
+        self.save_profile(prof)
+        return prof
+
+    def update_profile(self, profile_id: Optional[str] = None, **kwargs) -> UserProfile:
+        """Updates specific fields of a profile and persists them."""
+        prof = self.load_profile(profile_id)
+        for key, val in kwargs.items():
+            if hasattr(prof, key):
+                setattr(prof, key, val)
+        self.save_profile(prof)
+        return prof
 
 
 _GLOBAL_PROFILE_MGR: Optional[ProfileManager] = None

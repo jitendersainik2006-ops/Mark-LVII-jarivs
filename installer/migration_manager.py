@@ -42,6 +42,8 @@ class MigrationManager:
         """Scans known legacy locations for previous J.A.R.V.I.S. installations."""
         potential_roots = [
             Path("C:/Users/jitendersaini2006/Mark-LIII"),
+            Path("C:/Users/jitendersaini2006/AppData/Local/JARVIS"),
+            Path(os.path.expanduser("~/AppData/Local/JARVIS")),
             Path("D:/JARVIS-AI/mark_lvi_core"),
             Path("D:/Mark-LVI"),
             Path("C:/Users/jitendersaini2006/.jarvis_profiles"),
@@ -49,7 +51,7 @@ class MigrationManager:
         ]
         found = []
         for p in potential_roots:
-            if p.exists() and p.is_dir():
+            if p.exists() and p.is_dir() and p not in found:
                 found.append(p)
         return found
 
@@ -138,6 +140,66 @@ class MigrationManager:
                             migrated.append(f"Document {f.name}")
                 except Exception as e:
                     print(f"[MigrationManager] Document migration notice: {e}")
+
+            # 4. Look for legacy routines / workflows
+            legacy_routines = src / "memory" / "routines.json"
+            if legacy_routines.exists():
+                try:
+                    wf_dir = target_profile_dir / "workflows"
+                    wf_dir.mkdir(parents=True, exist_ok=True)
+                    dst_routines = wf_dir / "routines.json"
+                    if not dst_routines.exists():
+                        shutil.copy2(legacy_routines, dst_routines)
+                        migrated.append(f"Routines & workflows from {src.name}")
+                except Exception as e:
+                    print(f"[MigrationManager] Routines migration notice: {e}")
+
+            # 5. Look for legacy history.json (AppData / JARVIS)
+            legacy_history = src / "history.json"
+            if legacy_history.exists():
+                try:
+                    hist_data = json.loads(legacy_history.read_text(encoding="utf-8"))
+                    history_jsonl = target_profile_dir / "memory" / "conversation_history.jsonl"
+                    existing_text = history_jsonl.read_text(encoding="utf-8") if history_jsonl.exists() else ""
+                    lines_to_add = []
+                    for h in hist_data:
+                        heard = h.get("heard", "").strip()
+                        resp = h.get("response", "").strip()
+                        date_str = h.get("date", time.strftime("%Y-%m-%d"))
+                        time_str = h.get("time", time.strftime("%H:%M"))
+                        iso_ts = f"{date_str} {time_str}:00"
+                        if heard and heard not in existing_text:
+                            lines_to_add.append(json.dumps({
+                                "session_id": "legacy_session",
+                                "timestamp": iso_ts,
+                                "role": "user",
+                                "text": heard,
+                                "metadata": {"migrated_from": src.name}
+                            }))
+                        if resp and resp not in existing_text:
+                            lines_to_add.append(json.dumps({
+                                "session_id": "legacy_session",
+                                "timestamp": iso_ts,
+                                "role": "assistant",
+                                "text": resp,
+                                "metadata": {"migrated_from": src.name}
+                            }))
+                    if lines_to_add:
+                        with history_jsonl.open("a", encoding="utf-8") as hf:
+                            for l in lines_to_add:
+                                hf.write(l + "\n")
+                        migrated.append(f"{len(lines_to_add)} conversation history turns from {src.name}")
+                except Exception as e:
+                    print(f"[MigrationManager] History migration notice: {e}")
+
+            # 6. Look for legacy settings.json
+            legacy_settings = src / "settings.json"
+            if legacy_settings.exists():
+                try:
+                    s_data = json.loads(legacy_settings.read_text(encoding="utf-8"))
+                    migrated.append(f"User preferences (voice: {s_data.get('voice', 'default')}, call_name: {s_data.get('call_name', 'Sir')}) from {src.name}")
+                except Exception as e:
+                    print(f"[MigrationManager] Settings migration notice: {e}")
 
         return MigrationResult(
             status="success",

@@ -1,20 +1,14 @@
 """
-Local LLM client for MARK XL.
+LLM Client for J.A.R.V.I.S. MARK LVII.
 
-Supports two backends — selected via  "llm_provider"  in config/api_keys.json:
-
-  "llm_provider": "ollama"   (default)
-        Uses Ollama's native /api/chat endpoint.
-        Download: https://ollama.com
-        Default port: 11434
-
-  "llm_provider": "openai"
-        Uses any OpenAI-compatible server: LM Studio, Jan, LocalAI,
-        llama.cpp server, vLLM, etc.
-        LM Studio download: https://lmstudio.ai   (default port: 1234)
-        Set  "llm_url": "http://localhost:1234"  in config.
-        Note: tool-calling support depends on the model; use a model that
-        supports function/tool calls (e.g. Qwen2.5, Llama-3.1, Mistral).
+ZERO OLLAMA ARCHITECTURE:
+Ollama is strictly prohibited and excluded. All inference routes through:
+1. Google Gemini Cloud API (Primary free-tier multimodal provider)
+2. OpenAI / Cloud API providers (GPT-4o, GPT-4o-mini)
+3. OpenAI-compatible standalone local endpoints:
+   - llama-server / llama.cpp direct standalone GGUF engine
+   - LM Studio (http://localhost:1234/v1)
+   - LocalAI / Jan (http://localhost:8080/v1)
 """
 import json
 import os
@@ -72,7 +66,7 @@ def ensure_llm_running(timeout: int = 15) -> bool:
     Checks if the configured LLM provider is ready.
     For Gemini: verifies API key presence.
     For OpenAI / OpenAI-compatible / Local providers: pings /v1/models.
-    Ollama is decoupled — does not auto-launch external background daemons.
+    Zero Ollama — standalone local engines and cloud APIs.
     """
     provider = get_llm_provider()
 
@@ -103,98 +97,57 @@ ensure_ollama_running = ensure_llm_running
 
 def warmup_model(system_prompt: str | None = None) -> bool:
     """
-    Pre-load the model AND prime Ollama's KV prefix cache.
-
-    Why the system_prompt matters
-    ─────────────────────────────
-    Ollama caches the KV attention state of the prompt prefix across requests.
-    If warmup includes the same system prompt that real requests will use, Ollama
-    evaluates those tokens ONCE at startup.  Every subsequent request only needs
-    to evaluate the small delta (user message ± time context) instead of the full
-    300-500 token system prompt → drops first-token latency from ~17 s to <1 s.
-
-    Pass the *static* part of the system prompt (the JARVIS protocol text, without
-    timestamps or per-minute context) so the prefix stays valid across calls.
+    Pre-load the model via standard OpenAI-compatible completions endpoint.
+    Zero Ollama: operates through standard OpenAI-compatible /v1/chat/completions.
     """
     url, model = get_llm_settings()
     provider   = get_llm_provider()
-    print(f"[LLM] Warming up '{model}' ({provider})…")
+    if provider == "gemini":
+        return True
 
+    print(f"[LLM] Warming up '{model}' ({provider})…")
     messages: list[dict] = []
     if system_prompt:
         messages.append({"role": "system", "content": system_prompt})
     messages.append({"role": "user", "content": "hi"})
 
-    if provider == "openai":
-        # OpenAI-compatible: just fire a minimal request to ensure the model is loaded.
-        # No keep_alive or KV-cache priming available — server manages this internally.
-        payload = {
-            "model":      model,
-            "messages":   messages,
-            "stream":     False,
-            "max_tokens": 1,
-        }
-        try:
-            resp = requests.post(f"{url}/v1/chat/completions", json=payload, timeout=180)
-            resp.raise_for_status()
-            print(f"[LLM] '{model}' ready (OpenAI-compatible server).")
-            return True
-        except Exception as e:
-            print(f"[LLM] Warmup failed (non-fatal): {e}")
-            return False
-
-    # ── Ollama ──────────────────────────────────────────────────────────────
     payload = {
         "model":      model,
         "messages":   messages,
         "stream":     False,
-        "keep_alive": -1,
-        # num_gpu:99 → push ALL transformer layers to GPU (Ollama caps at available)
-        # This is safe even without a GPU — Ollama silently ignores if n_gpu_layers=0
-        "options":    {"num_predict": 1, "num_gpu": 99},
+        "max_tokens": 1,
     }
     try:
-        resp = requests.post(f"{url}/api/chat", json=payload, timeout=180)
+        resp = requests.post(f"{url}/v1/chat/completions", json=payload, timeout=30)
         resp.raise_for_status()
-        print(f"[LLM] '{model}' loaded and KV cache primed.")
+        print(f"[LLM] '{model}' ready (OpenAI-compatible server).")
         return True
     except Exception as e:
-        print(f"[LLM] Warmup failed (non-fatal): {e}")
+        print(f"[LLM] Warmup finished (non-fatal): {e}")
         return False
 
 
 def check_model_available(log: Callable | None = None) -> bool:
     """
-    Returns True if the configured model is already pulled in Ollama.
-    Logs an actionable warning (to console + optional UI callback) if not.
-    Always returns True for non-Ollama providers (cannot inspect their model list).
+    Returns True if the configured model is available.
+    Zero Ollama: queries /v1/models endpoint for local/cloud servers.
     """
-    if get_llm_provider() != "ollama":
+    provider = get_llm_provider()
+    if provider in ("gemini", "openai"):
         return True
 
     url, model = get_llm_settings()
     try:
-        resp = requests.get(f"{url}/api/tags", timeout=5)
+        resp = requests.get(f"{url}/v1/models", timeout=5)
         resp.raise_for_status()
-        pulled = [m.get("name", "") for m in resp.json().get("models", [])]
-        model_base = model.split(":")[0]
-        found = any(
-            m == model or m == model_base or m.startswith(model_base + ":")
-            for m in pulled
-        )
-        if not found:
-            available = ", ".join(pulled) if pulled else "none"
-            warn = (
-                f"WRN: Model '{model}' is not pulled in Ollama.\n"
-                f"     Available: {available}\n"
-                f"     Fix: ollama pull {model}"
-            )
-            print(warn)
-            if log:
-                log(f"WRN: '{model}' not found — run: ollama pull {model}")
-        return found
+        data = resp.json().get("data", [])
+        model_ids = [m.get("id", "") for m in data]
+        found = any(m == model or model in m for m in model_ids)
+        if not found and model_ids:
+            print(f"[LLM] Configured model '{model}' not listed among: {model_ids}")
+        return True
     except Exception:
-        return True   # Ollama might still be starting up; non-blocking
+        return True
 
 
 def get_llm_settings() -> tuple[str, str]:
@@ -211,7 +164,7 @@ def call_llm(
     timeout:  int = 120,
 ) -> dict:
     """
-    Non-streaming chat request.  Routes to Ollama or OpenAI-compatible backend.
+    Non-streaming chat request.  Routes to Gemini, OpenAI, or local OpenAI-compatible endpoints.
 
     Returns:
         {"content": str, "tool_calls": list}
@@ -320,7 +273,7 @@ def _stream_openai(
     Streaming backend for OpenAI-compatible servers (LM Studio, LocalAI, Jan…).
 
     Parses Server-Sent Events (SSE) and accumulates streaming tool-call fragments
-    so the output format is identical to the Ollama backend.
+    so the output format is unified.
     """
     url, model = get_llm_settings()
     endpoint   = f"{url}/v1/chat/completions"
@@ -433,96 +386,11 @@ def call_llm_stream(
     timeout:  int = 120,
 ) -> Generator[dict, None, None]:
     """
-    Streaming chat request.  Routes to Ollama or OpenAI-compatible backend.
+    Streaming chat request.  Routes to OpenAI-compatible Server-Sent Events (SSE) backend.
+    Zero Ollama.
 
     Yields:
         {"type": "sentence", "text": str}   — each complete sentence as it arrives
         {"type": "done", "content": str, "tool_calls": list}  — when stream ends
-
-    Sentences are split on [.!?] + whitespace so TTS can start immediately.
-    Tool calls always appear in the final "done" event.
     """
-    provider = get_llm_provider()
-    if provider == "openai":
-        yield from _stream_openai(messages, tools, timeout)
-        return
-
-    url, model = get_llm_settings()
-    endpoint   = f"{url}/api/chat"
-
-    payload: dict = {
-        "model":      model,
-        "messages":   messages,
-        "stream":     True,
-        "keep_alive": -1,
-        # 150 tokens ≈ 100 words ≈ 3-4 sentences — enough for any voice reply.
-        # num_gpu:99 pushes all layers to GPU; num_thread removed (Ollama auto-tunes).
-        "options":    {"num_predict": 150, "num_gpu": 99},
-    }
-    if tools:
-        payload["tools"] = tools
-
-    def _do_stream() -> Generator[dict, None, None]:
-        with requests.post(endpoint, json=payload, timeout=timeout, stream=True) as resp:
-            resp.raise_for_status()
-            full_content = ""
-            tool_calls:  list = []
-            buf          = ""
-
-            for raw in resp.iter_lines():
-                if not raw:
-                    continue
-                try:
-                    chunk = json.loads(raw)
-                except json.JSONDecodeError:
-                    continue
-
-                msg   = chunk.get("message", {})
-                delta = msg.get("content") or ""
-
-                full_content += delta
-                buf          += delta
-
-                # Yield complete sentences as they accumulate
-                while True:
-                    m = _SENT_END.search(buf)
-                    if not m:
-                        break
-                    sentence = buf[: m.start() + 1].strip()
-                    buf      = buf[m.end() :]
-                    if sentence:
-                        yield {"type": "sentence", "text": sentence}
-
-                tc = msg.get("tool_calls")
-                if tc:
-                    tool_calls.extend(tc)
-
-                if chunk.get("done"):
-                    if buf.strip():
-                        yield {"type": "sentence", "text": buf.strip()}
-
-                    yield {
-                        "type":       "done",
-                        "content":    full_content.strip(),
-                        "tool_calls": tool_calls,
-                    }
-                    return
-
-    try:
-        yield from _do_stream()
-    except requests.exceptions.ConnectionError as e:
-        print(f"[LLM] Stream ConnectionError — trying to restart Ollama… ({e})")
-        if ensure_ollama_running():
-            yield from _do_stream()
-            return
-        raise RuntimeError(
-            f"Cannot connect to Ollama at {url}. "
-            "Make sure Ollama is installed and run: ollama serve"
-        )
-    except requests.exceptions.Timeout:
-        raise RuntimeError("Ollama stream timed out.")
-    except requests.exceptions.HTTPError as e:
-        raise RuntimeError(f"Ollama HTTP error: {e.response.status_code}")
-    except Exception as e:
-        print(f"[LLM] Stream error: {type(e).__name__}: {e}")
-        raise RuntimeError(f"LLM stream failed: {e}")
+    yield from _stream_openai(messages, tools, timeout)

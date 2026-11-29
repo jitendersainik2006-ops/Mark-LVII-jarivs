@@ -20,22 +20,26 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def uninstall() -> bool:
+def uninstall(dry_run: bool = False) -> bool:
     print("=" * 70)
     print("  J.A.R.V.I.S. MARK LVII — CLEAN UNINSTALL UTILITY")
     print("=" * 70)
 
     # 1. Stop active processes
     print("[1/3] Terminating active verified J.A.R.V.I.S. processes...")
-    try:
-        import psutil
-        for proc in psutil.process_iter(["pid", "name", "cmdline"]):
-            cmd = " ".join(proc.info.get("cmdline") or [])
-            if "Mark-LVII-jarivs" in cmd and proc.pid != os.getpid():
-                proc.terminate()
-                print(f"  ✓ Stopped PID {proc.pid}")
-    except Exception:
-        pass
+    if not dry_run:
+        try:
+            import psutil
+            current_pid = os.getpid()
+            for proc in psutil.process_iter(["pid", "name", "cmdline"]):
+                cmd = " ".join(proc.info.get("cmdline") or [])
+                if "main.py" in cmd and "Mark-LVII" in cmd and proc.pid != current_pid:
+                    proc.terminate()
+                    print(f"  ✓ Stopped PID {proc.pid}")
+        except Exception:
+            pass
+    else:
+        print("  ✓ Dry-run mode: Process termination skipped.")
 
     # 2. Remove Shortcuts
     print("[2/3] Removing Windows Shortcuts...")
