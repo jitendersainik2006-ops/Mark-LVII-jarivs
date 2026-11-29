@@ -57,7 +57,8 @@ def main():
         ("Master Test Suite (14 tests)", [sys.executable, "-m", "unittest", "tests/test_mark_lvii_master.py"], LOGS_DIR / "test_master.log"),
         ("End-to-End Verification (8 tests)", [sys.executable, "-m", "unittest", "tests/test_end_to_end_verification.py"], LOGS_DIR / "test_e2e.log"),
         ("Migration & Rollback (2 tests)", [sys.executable, "-m", "unittest", "tests/test_migration_rollback.py"], LOGS_DIR / "test_migration.log"),
-        ("All Discovered Unit Tests (24 tests)", [sys.executable, "-m", "unittest", "discover", "tests"], LOGS_DIR / "test_discover_all.log"),
+        ("Sir Delivery Practical Acceptance (6 tests)", [sys.executable, "-m", "unittest", "tests/test_sir_delivery_practical.py"], LOGS_DIR / "test_sir_delivery.log"),
+        ("All Discovered Unit Tests (30 tests)", [sys.executable, "-m", "unittest", "discover", "tests"], LOGS_DIR / "test_discover_all.log"),
         ("Provider Engine Regression (99 tests)", [sys.executable, "-m", "providers._tests"], LOGS_DIR / "test_providers.log"),
     ]
 

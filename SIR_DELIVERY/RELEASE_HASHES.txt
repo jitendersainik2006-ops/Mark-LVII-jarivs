@@ -1,0 +1,35 @@
+========================================================================================
+  J.A.R.V.I.S. MARK LVII — OFFICIAL DISTRIBUTION RELEASE CRYPTOGRAPHIC HASHES
+========================================================================================
+Evaluation Report for Sir
+Generated: 2026-11-29 13:05:00 IST
+Compilation Tooling: Inno Setup 6 & Python zipfile
+Target OS: Microsoft Windows 10 & Windows 11 (64-bit)
+
+PRIMARY RELEASE DELIVERABLES:
+----------------------------------------------------------------------------------------
+File:    JARVIS_Mark_LVII_Setup.exe
+Path:    D:\Mark-LVII-jarivs\release\JARVIS_Mark_LVII_Setup.exe
+Size:    2,923,077 bytes
+SHA-256: C3C1F8A93E69880FE487E3E1AE40D7A7326AE6B10F05A6A486E7856B015DF940
+Status:  VERIFIED & INTACT
+
+File:    JARVIS_Mark_LVII_Windows_x64_Portable.zip
+Path:    D:\Mark-LVII-jarivs\release\JARVIS_Mark_LVII_Windows_x64_Portable.zip
+Size:    1,062,445 bytes
+SHA-256: DF7F8329C6CC04D8052162064207CBD7BD3A287DCE05ECE24E21FABA8DB509DE
+Status:  VERIFIED & EXTRACTED CLEANLY (174 files unpacked)
+
+MANIFEST CHECK:
+----------------------------------------------------------------------------------------
+File:    SHA256_MANIFEST.txt
+Path:    D:\Mark-LVII-jarivs\release\SHA256_MANIFEST.txt
+Size:    1,024 bytes
+SHA-256: 7F42DE3A36E9CA975962D96262C40F9D66EDE2A913831AD1AB1E95190CBC045E
+Status:  VERIFIED MATCHES ARTIFACT HASHES EXACTLY
+
+KNOWN-GOOD HISTORICAL ROLLBACK ARCHIVES:
+----------------------------------------------------------------------------------------
+ABDC6E99F81DA759D57579C3C5452D3A2B1F8DB1129B0A7C4F4A383A152BC6FA  previous_known_good_v57.1.0/JARVIS_Mark_LVII_Setup.exe
+D54673C09893D1838618BA6A310BBD841BFEAC55DFC0C45DA7073F4E24EF4C29  previous_known_good_v57.1.0/JARVIS_Mark_LVII_Windows_x64_Portable.zip
+========================================================================================

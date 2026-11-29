@@ -56,5 +56,7 @@ downloads/
 screenshots/
 data/
 release/
+SIR_DELIVERY/*.exe
+SIR_DELIVERY/*.zip
 *.tmp*
 *.enc
